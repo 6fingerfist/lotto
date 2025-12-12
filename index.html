@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<style>
+    body {
+        margin: 0;
+        background: #000;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        height: 100vh;
+        overflow: hidden;
+        touch-action: none;
+    }
+    canvas {
+        touch-action: none;
+    }
+</style>
+</head>
+<body>
+
+<canvas id="scratchCanvas"></canvas>
+
+<script>
+const canvas = document.getElementById("scratchCanvas");
+const ctx = canvas.getContext("2d");
+
+// Base design size
+const BASE_W = 450;
+const BASE_H = 1238;
+
+// Resize canvas to fit screen while keeping aspect ratio
+function resizeCanvas() {
+    const screenW = window.innerWidth;
+    const screenH = window.innerHeight;
+    const scale = Math.min(screenW / BASE_W, screenH / BASE_H);
+
+    canvas.width = BASE_W * scale;
+    canvas.height = BASE_H * scale;
+
+    ctx.scale(scale, scale);
+    draw();
+}
+
+window.addEventListener("resize", resizeCanvas);
+
+// Load images
+const faceImg = new Image();
+const underImg = new Image();
+
+faceImg.src = "face.png";
+underImg.src = "under.png";
+
+let imagesLoaded = 0;
+function onImageLoad() {
+    imagesLoaded++;
+    if (imagesLoaded === 2) {
+        initScratchLayer();
+        resizeCanvas();
+    }
+}
+
+faceImg.onload = onImageLoad;
+underImg.onload = onImageLoad;
+
+// Scratch mask
+let maskCanvas = document.createElement("canvas");
+let maskCtx = maskCanvas.getContext("2d");
+
+function initScratchLayer() {
+    maskCanvas.width = BASE_W;
+    maskCanvas.height = BASE_H;
+
+    // Draw the face image onto the mask
+    maskCtx.drawImage(faceImg, 0, 0, BASE_W, BASE_H);
+}
+
+function draw() {
+    // Draw under layer
+    ctx.drawImage(underImg, 0, 0, BASE_W, BASE_H);
+
+    // Draw mask on top
+    ctx.drawImage(maskCanvas, 0, 0);
+}
+
+// Scratch brush
+const BRUSH_RADIUS = 25;
+
+// Scratch sound
+let scratchSound = new Audio("scratch.wav");
+scratchSound.loop = true;
+
+// Input handling
+let scratching = false;
+
+function getPos(e) {
+    const rect = canvas.getBoundingClientRect();
+    let x, y;
+
+    if (e.touches) {
+        x = e.touches[0].clientX - rect.left;
+        y = e.touches[0].clientY - rect.top;
+    } else {
+        x = e.clientX - rect.left;
+        y = e.clientY - rect.top;
+    }
+
+    // Convert to base coordinate system
+    const scale = canvas.width / BASE_W;
+    return {
+        x: x / scale,
+        y: y / scale
+    };
+}
+
+function scratch(e) {
+    if (!scratching) return;
+
+    const pos = getPos(e);
+
+    maskCtx.globalCompositeOperation = "destination-out";
+    maskCtx.beginPath();
+    maskCtx.arc(pos.x, pos.y, BRUSH_RADIUS, 0, Math.PI * 2);
+    maskCtx.fill();
+
+    draw();
+}
+
+canvas.addEventListener("mousedown", e => {
+    scratching = true;
+    scratchSound.play();
+    scratch(e);
+});
+
+canvas.addEventListener("mouseup", () => {
+    scratching = false;
+    scratchSound.pause();
+});
+
+canvas.addEventListener("mousemove", scratch);
+
+// Touch events
+canvas.addEventListener("touchstart", e => {
+    scratching = true;
+    scratchSound.play();
+    scratch(e);
+});
+
+canvas.addEventListener("touchend", () => {
+    scratching = false;
+    scratchSound.pause();
+});
+
+canvas.addEventListener("touchmove", e => {
+    e.preventDefault();
+    scratch(e);
+}, { passive: false });
+
+</script>
+
+</body>
+</html>
